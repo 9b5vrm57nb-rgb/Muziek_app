@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Groef</title>
+<meta name="description" content="Zoek, speel en bewaar muziek.">
+<meta name="theme-color" content="#2c1036">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path fill="currentColor" d="M5 5v14l11-7zM17 5h2.5v14H17z"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path fill="currentColor" d="M19 5v14L8 12zM4.5 5H7v14H4.5z"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path class="h" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 20S4 15 4 9.2A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 8 2.2C20 15 12 20 12 20z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m5 9 7 7 7-7"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></g></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" d="M4 11l8-7 8 7v9h-5.5v-6h-5v6H4z"/></symbol>
+  <symbol id="i-lib" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M5 4v16M10 4v16M15 4.5l4.5 15"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M4 6h16M4 12h16M4 18h9"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"/></g></symbol>
+  <symbol id="i-disc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/></g></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path fill="currentColor" d="M9 4l11-2v13.5a3 3 0 1 1-2-2.8V7l-7 1.3v9.2a3 3 0 1 1-2-2.8z"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c1.8 0 3-1.3 4-3M13.5 10c1-1.7 2.2-3 4-3H21M18.5 4.5 21 7l-2.5 2.5M18.5 14.5 21 17l-2.5 2.5"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 11V9.5A2.5 2.5 0 0 1 6.5 7H20M17 4l3 3-3 3M20 13v1.5a2.5 2.5 0 0 1-2.5 2.5H4M7 20l-3-3 3-3"/></symbol>
+</svg>
+
+<nav aria-label="Hoofdmenu">
+  <a class="logo" href="#/" aria-label="Groef, naar start"><img src="icons/icon.svg" alt="" width="36" height="36">Groef</a>
+  <a href="#/" data-tab=""><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg>Start</a>
+  <a href="#/zoek" data-tab="zoek"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>Zoeken</a>
+  <a href="#/bibliotheek" data-tab="bibliotheek"><svg class="ico" aria-hidden="true"><use href="#i-lib"/></svg>Bibliotheek</a>
+</nav>
+
+<main id="main"><noscript>Zet JavaScript aan om Groef te gebruiken.</noscript></main>
+
+<div class="bar" role="region" aria-label="Speler">
+  <button class="bar-open" data-act="open" aria-label="Open speler">
+    <span class="thumb" data-p="art"></span>
+    <span class="names"><b data-p="title"></b><span data-p="artist"></span></span>
+  </button>
+  <button class="icon like p-like" data-act="like" aria-label="Bewaar dit nummer"><svg class="ico" aria-hidden="true"><use href="#i-heart"/></svg></button>
+  <button class="icon wide" data-act="prev" aria-label="Vorige"><svg class="ico" aria-hidden="true"><use href="#i-prev"/></svg></button>
+  <button class="icon main-play" data-act="toggle" aria-label="Speel"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg></button>
+  <button class="icon" data-act="next" aria-label="Volgende"><svg class="ico" aria-hidden="true"><use href="#i-next"/></svg></button>
+  <input class="seek" type="range" min="0" max="100" step="0.1" value="0" aria-label="Positie in het nummer">
+  <label class="volume wide"><span class="sr">Volume</span><input id="volume" type="range" min="0" max="100" value="100"></label>
+</div>
+
+<dialog id="now" aria-label="Nu aan het spelen">
+  <button class="icon now-close" data-act="close" aria-label="Sluit speler"><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg></button>
+  <div class="now-in">
+    <div class="stage"><div class="disc"><span class="label" data-p="art"></span></div><div class="cover" data-p="art"></div></div>
+    <div class="now-title">
+      <div class="names"><b data-p="title"></b><span data-p="artist"></span></div>
+      <button class="icon like p-like" data-act="like" aria-label="Bewaar dit nummer"><svg class="ico" aria-hidden="true"><use href="#i-heart"/></svg></button>
+      <button class="icon" data-act="menu" aria-label="Meer opties"><svg class="ico" aria-hidden="true"><use href="#i-more"/></svg></button>
+    </div>
+    <input class="seek" type="range" min="0" max="100" step="0.1" value="0" aria-label="Positie in het nummer">
+    <div class="times"><span data-p="cur">0:00</span><span data-p="dur">0:00</span></div>
+    <div class="controls">
+      <button class="icon" data-act="shuffle" aria-pressed="false" aria-label="Willekeurige volgorde"><svg class="ico" aria-hidden="true"><use href="#i-shuffle"/></svg></button>
+      <button class="icon" data-act="prev" aria-label="Vorige"><svg class="ico" aria-hidden="true"><use href="#i-prev"/></svg></button>
+      <button class="icon main-play" data-act="toggle" aria-label="Speel"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg></button>
+      <button class="icon" data-act="next" aria-label="Volgende"><svg class="ico" aria-hidden="true"><use href="#i-next"/></svg></button>
+      <button class="icon" data-act="repeat" aria-pressed="false" aria-label="Herhalen staat uit"><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg></button>
+    </div>
+    <p class="preview" data-p="preview" hidden>Dit is een fragment van 30 seconden. <button data-act="menu">Beluister het hele nummer</button></p>
+    <div id="queue"></div>
+  </div>
+</dialog>
+<dialog id="sheet" aria-label="Opties voor dit nummer"></dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>
