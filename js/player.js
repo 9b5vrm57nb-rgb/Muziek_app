@@ -1,11 +1,25 @@
 import { needsRefresh, freshUrl } from './api.js';
+import * as yt from './yt.js';
 import store, { save, addRecent } from './store.js';
 
-export const audio = new Audio();
+const audio = new Audio();
 audio.preload = 'auto';
 audio.volume = store.volume;
 
 export const player = { queue: [], index: -1, shuffle: false, repeat: 'off' };
+let source = 'audio';   // 'audio' of 'yt'
+let ytState = -1, ytIds = [], loadToken = 0, startTimer;
+const YT_PLAYING = 1, YT_BUFFERING = 3, YT_ENDED = 0;
+
+// Eén kijk op wat er speelt, los van de bron.
+export const media = {
+  get source() { return source; },
+  get paused() { return source === 'yt' ? ytState !== YT_PLAYING && ytState !== YT_BUFFERING : audio.paused; },
+  get ended() { return source === 'yt' ? ytState === YT_ENDED : audio.ended; },
+  get currentTime() { return source === 'yt' ? yt.position() : audio.currentTime; },
+  set currentTime(s) { if (source === 'yt') yt.seek(s); else audio.currentTime = s; },
+  get duration() { return source === 'yt' ? yt.duration() : audio.duration; },
+};
 let original = [];   // volgorde van voor het shuffelen
 let failures = 0;    // stopt na enkele mislukte nummers op rij
 const bus = new EventTarget();
@@ -37,15 +51,11 @@ export function playList(tracks, i = 0) {
 export function load(i) {
   player.index = i;
   const t = current();
-  if (needsRefresh(t)) {
-    audio.pause();
-    freshUrl(t).then(u => { t.url = u; }, () => {}).then(() => {
-      if (current() === t) { audio.src = t.url; play(); }
-    });
-  } else {
-    audio.src = t.url;
-    play();
-  }
+  const token = ++loadToken;
+  clearTimeout(startTimer);
+  audio.pause();
+  if (!t.full && yt.enabled()) loadVideo(t, token);
+  else loadAudio(t, token);
   addRecent(t);
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({
@@ -56,19 +66,80 @@ export function load(i) {
   emit('track', t);
 }
 
+function setSource(s) {
+  if (source === 'yt') yt.stop();
+  source = s;
+  ytState = -1;
+  emit('source', s);
+  emit('state');
+}
+
+function loadAudio(t, token) {
+  setSource('audio');
+  if (needsRefresh(t)) {
+    freshUrl(t).then(u => { t.url = u; }, () => {}).then(() => {
+      if (token === loadToken) { audio.src = t.url; play(); }
+    });
+  } else {
+    audio.src = t.url;
+    play();
+  }
+}
+
+async function loadVideo(t, token) {
+  setSource('yt');
+  try {
+    const [ids] = await Promise.all([yt.find(t), yt.prepare()]);
+    if (token !== loadToken) return;
+    ytIds = [...ids];
+  } catch (e) {
+    if (token !== loadToken) return;
+    emit('notice', yt.errorText[e.code] || yt.errorText.other);
+    ytIds = [];
+  }
+  nextVideo(t, token);
+}
+
+// Lukt een video niet, dan de volgende; is er geen meer, dan het fragment.
+function nextVideo(t, token) {
+  clearTimeout(startTimer);
+  const id = ytIds.shift();
+  if (!id) return loadAudio(t, token);
+  yt.start(id, store.volume);
+  startTimer = setTimeout(() => {
+    if (token === loadToken && source === 'yt' && media.paused) emit('tap');
+  }, 5000);
+}
+
+yt.setHandlers({
+  state(s) {
+    if (source !== 'yt') return;
+    ytState = s;
+    if (s === YT_PLAYING) { clearTimeout(startTimer); failures = 0; emit('playing'); }
+    emit('state'); emit('time');
+    if (s === YT_ENDED) next(true);
+  },
+  error() { if (source === 'yt') nextVideo(current(), loadToken); },
+  blocked() { if (source === 'yt') { clearTimeout(startTimer); emit('tap'); } },
+});
+setInterval(() => { if (source === 'yt' && !media.paused) emit('time'); }, 500);
+
 function play() {
+  if (source === 'yt') return yt.play();
   // Fouten van de bron zelf lopen via het 'error'-event.
   audio.play().catch(e => { if (e.name === 'NotAllowedError') emit('state'); });
 }
 
 export function toggle() {
   if (!current()) return;
-  audio.paused ? play() : audio.pause();
+  if (media.paused) play();
+  else if (source === 'yt') yt.pause();
+  else audio.pause();
 }
 
 export function next(auto = false) {
   if (!current()) return;
-  if (auto && player.repeat === 'one') { audio.currentTime = 0; return play(); }
+  if (auto && player.repeat === 'one') { media.currentTime = 0; return play(); }
   if (player.index < player.queue.length - 1) load(player.index + 1);
   else if (player.repeat === 'all') load(0);
   else if (auto) emit('state');
@@ -76,7 +147,7 @@ export function next(auto = false) {
 
 export function prev() {
   if (!current()) return;
-  if (audio.currentTime > 3 || player.index === 0) audio.currentTime = 0;
+  if (media.currentTime > 3 || player.index === 0) media.currentTime = 0;
   else load(player.index - 1);
 }
 
@@ -108,17 +179,17 @@ export function enqueue(t, asNext) {
   emit('queue');
 }
 
-export function setVolume(v) { audio.volume = store.volume = v; save(); }
+export function setVolume(v) { audio.volume = store.volume = v; yt.volume(v); save(); }
 
 audio.addEventListener('playing', () => { failures = 0; emit('state'); });
 audio.addEventListener('play', () => emit('state'));
 audio.addEventListener('pause', () => emit('state'));
 audio.addEventListener('timeupdate', () => emit('time'));
 audio.addEventListener('durationchange', () => emit('time'));
-audio.addEventListener('ended', () => next(true));
+audio.addEventListener('ended', () => { if (source === 'audio') next(true); });
 audio.addEventListener('error', () => {
   const t = current();
-  if (!t) return;
+  if (!t || source !== 'audio') return;
   failures++;
   const more = failures < 3 && player.index < player.queue.length - 1;
   emit('fail', { track: t, more });
@@ -128,7 +199,7 @@ audio.addEventListener('error', () => {
 if ('mediaSession' in navigator) {
   const h = {
     play: toggle, pause: toggle, nexttrack: () => next(), previoustrack: prev,
-    seekto: d => { audio.currentTime = d.seekTime; },
+    seekto: d => { media.currentTime = d.seekTime; },
   };
   for (const [k, fn] of Object.entries(h)) {
     try { navigator.mediaSession.setActionHandler(k, fn); } catch { /* niet ondersteund */ }

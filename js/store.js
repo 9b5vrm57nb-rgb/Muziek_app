@@ -1,6 +1,6 @@
 // Bibliotheek: blijft op dit toestel bewaard in localStorage.
 const KEY = 'groef';
-const state = { likes: [], lists: [], recent: [], volume: 1 };
+const state = { likes: [], lists: [], recent: [], volume: 1, ytKey: '', yt: {} };
 try {
   const saved = JSON.parse(localStorage.getItem(KEY));
   if (saved && typeof saved === 'object') Object.assign(state, saved);

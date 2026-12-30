@@ -1,7 +1,8 @@
 import * as api from './api.js';
 import store, * as lib from './store.js';
 import * as P from './player.js';
-const { player, audio } = P;
+import * as yt from './yt.js';
+const { player, media } = P;
 
 const $ = (s, el = document) => el.querySelector(s);
 const main = $('#main'), sheet = $('#sheet'), now = $('#now');
@@ -26,7 +27,7 @@ function rows(tracks, { ranked, listId } = {}) {
         ${ranked ? `<span class="rank">${i + 1}</span>` : ''}
         <span class="thumb">${img(small(t.art))}</span>
         <span class="names"><b>${esc(t.title)}</b><span>${esc(t.artist)}</span></span>
-        <span class="len ${t.full ? 'full' : ''}">${t.full ? time(t.dur) : '30 sec'}</span>
+        <span class="len ${t.full ? 'full' : ''}">${t.full ? time(t.dur) : yt.enabled() ? 'Video' : '30 sec'}</span>
       </button>
       ${likeBtn(t, l, i)}
       <button class="icon" data-act="menu" data-l="${l}" data-i="${i}" ${listId ? `data-list="${esc(listId)}"` : ''} aria-label="Meer opties voor ${esc(t.title)}">${ico('more')}</button>
@@ -56,6 +57,7 @@ const playAll = tracks => (tracks.length ? `<button class="btn" data-act="play" 
 const section = (title, body, note = '') => `<section><h2>${title}</h2>${note ? `<p class="note">${note}</p>` : ''}${body}</section>`;
 const empty = (title, text, action = '') => `<div class="empty"><h2>${title}</h2><p>${text}</p>${action}</div>`;
 const failed = what => `<div class="fail"><p>${what} laden lukt niet. Controleer je verbinding.</p><button class="btn quiet" data-act="retry">Probeer opnieuw</button></div>`;
+const catalogNote = () => (yt.enabled() ? 'Hele nummers via YouTube.' : 'Fragmenten van 30 seconden. <a href="#/youtube">Zet hele nummers aan</a>');
 const loading = '<div class="loading" role="status">Laden</div>';
 
 /* ---------- schermen ---------- */
@@ -75,7 +77,7 @@ async function home(token) {
   try { region = new Intl.DisplayNames(['nl'], { type: 'region' }).of(region); } catch { /* code tonen */ }
   await Promise.all([
     fill('#full', api.trendingFull, t => section('Hele nummers', singles(t), 'Populair op Audius, gratis van begin tot eind.'), 'Hele nummers'),
-    fill('#chart', api.chart, t => section(`Top 50 in ${esc(region)}`, rows(t, { ranked: true }), 'Fragmenten van 30 seconden.'), 'De top 50'),
+    fill('#chart', api.chart, t => section(`Top 50 in ${esc(region)}`, rows(t, { ranked: true }), catalogNote()), 'De top 50'),
   ]);
 }
 
@@ -116,7 +118,7 @@ async function results(q, token) {
     .slice(0, 12).map(t => ({ id: t.albumId, title: t.album, sub: t.artist, art: t.art }));
   let html = '';
   if (cat.status === 'rejected') html += failed('De catalogus');
-  if (c.length) html += section('Nummers', rows(c.slice(0, 20)), 'Fragmenten van 30 seconden.');
+  if (c.length) html += section('Nummers', rows(c.slice(0, 20)), catalogNote());
   if (found.length) html += section('Albums', albums(found));
   if (full.status === 'rejected') html += failed('Hele nummers');
   if (f.length) html += section('Hele nummers', rows(f), 'Van Audius, van begin tot eind.');
@@ -130,6 +132,7 @@ function library() {
     <ul class="lists">
       <li><a href="#/bewaard"><span class="thumb liked">${ico('heart')}</span><span class="names"><b>Bewaarde nummers</b><span>${count(store.likes)}</span></span></a></li>
       ${store.lists.map(l => `<li><a href="#/lijst/${esc(l.id)}"><span class="thumb">${img(small(l.tracks[0]?.art || ''))}</span><span class="names"><b>${esc(l.name)}</b><span>${count(l.tracks)}</span></span></a></li>`).join('')}
+      <li><a href="#/youtube"><span class="thumb">${ico('play')}</span><span class="names"><b>Hele nummers via YouTube</b><span>${yt.enabled() ? 'Staat aan' : 'Staat uit'}</span></span></a></li>
     </ul>`;
   $('.newlist').addEventListener('submit', e => {
     e.preventDefault();
@@ -156,24 +159,58 @@ async function albumView(token, id) {
   if (token !== renderToken) return;
   main.innerHTML = `<header class="albumhead"><span class="sleeve"><span class="disc"></span><span class="cover">${img(a.art)}</span></span>
     <div><h1>${esc(a.title)}</h1><p><a href="#/artiest/${esc(a.artistId)}">${esc(a.artist)}</a>, ${esc(a.year)}</p>${playAll(a.tracks)}</div></header>
-    <p class="note">Fragmenten van 30 seconden.</p>${rows(a.tracks, { ranked: true })}`;
+    <p class="note">${catalogNote()}</p>${rows(a.tracks, { ranked: true })}`;
 }
 async function artistView(token, id) {
   main.innerHTML = loading;
   const a = await api.artist(id);
   if (token !== renderToken) return;
   main.innerHTML = `<h1>${esc(a.name)}</h1><div class="actions">${playAll(a.tracks)}</div>
-    ${section('Nummers', rows(a.tracks), 'Fragmenten van 30 seconden.')}${a.albums.length ? section('Albums en singles', albums(a.albums)) : ''}`;
+    ${section('Nummers', rows(a.tracks), catalogNote())}${a.albums.length ? section('Albums en singles', albums(a.albums)) : ''}`;
 }
 
-const routes = { '': home, zoek: search, bibliotheek: library, bewaard: likes, lijst: playlist, album: albumView, artiest: artistView };
+function youtubeView() {
+  const step = (href, label) => `<a href="${href}" target="_blank" rel="noopener">${label}</a>`;
+  const legal = `<p class="note small">De video komt van YouTube. Daarbij gelden de ${step('https://www.youtube.com/t/terms', 'voorwaarden van YouTube')} en het ${step('https://policies.google.com/privacy', 'privacybeleid van Google')}.</p>`;
+  if (yt.enabled()) {
+    main.innerHTML = `<h1>Hele nummers via YouTube</h1><div class="prose"><p>Staat aan. Tik op een nummer en de video speelt helemaal af. Vindt YouTube niets, dan hoor je het fragment.</p>
+      <p>Laat de app open tijdens het luisteren: YouTube stopt als je scherm vergrendelt.</p>
+      <button class="btn quiet" data-act="ytoff">Verwijder sleutel</button>${legal}</div>`;
+    return;
+  }
+  main.innerHTML = `<h1>Hele nummers via YouTube</h1><div class="prose">
+    <p>Je hebt een gratis sleutel van Google nodig. Daarmee kun je ongeveer 100 nieuwe nummers per dag opzoeken. Nummers die je al speelde, tellen een maand lang niet opnieuw mee.</p>
+    <ol>
+      <li>Log in op ${step('https://console.cloud.google.com/projectcreate', 'Google Cloud')} en maak een project. De naam maakt niet uit.</li>
+      <li>Open ${step('https://console.cloud.google.com/apis/library/youtube.googleapis.com', 'YouTube Data API v3')} en zet die aan.</li>
+      <li>Ga naar ${step('https://console.cloud.google.com/apis/credentials', 'Inloggegevens')} en maak een API-sleutel.</li>
+      <li>Beperk de sleutel tot YouTube Data API v3 en tot de website <code>${esc(location.origin)}/*</code>. Zo kan niemand anders hem gebruiken.</li>
+      <li>Plak de sleutel hieronder.</li>
+    </ol>
+    <form class="newlist"><input name="key" required autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="API-sleutel" aria-label="YouTube API-sleutel"><button class="btn">Bewaar sleutel</button></form>
+    <p class="keyerror" role="alert"></p>
+    <p class="note small">De sleutel blijft op dit toestel en gaat alleen naar Google.</p>${legal}</div>`;
+  $('.newlist').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = $('button', e.target), err = $('.keyerror');
+    btn.disabled = true; err.textContent = '';
+    try {
+      await yt.setKey(e.target.elements.key.value.trim());
+      yt.prepare().catch(() => {});
+      toast('Hele nummers staan aan');
+      if (location.hash === '#/youtube') route();
+    } catch (x) { err.textContent = yt.errorText[x.code] || yt.errorText.other; btn.disabled = false; }
+  });
+}
+
+const routes = { '': home, zoek: search, bibliotheek: library, bewaard: likes, lijst: playlist, album: albumView, artiest: artistView, youtube: youtubeView };
 async function route() {
   const token = ++renderToken;
   clearTimeout(searchTimer);
   const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
   const [name, id] = path.split('/');
   lists = [];
-  const tab = { '': '', zoek: 'zoek', bibliotheek: 'bibliotheek', bewaard: 'bibliotheek', lijst: 'bibliotheek' }[name];
+  const tab = { '': '', zoek: 'zoek', bibliotheek: 'bibliotheek', bewaard: 'bibliotheek', lijst: 'bibliotheek', youtube: 'bibliotheek' }[name];
   document.querySelectorAll('nav a').forEach(a => {
     if (tab !== undefined && a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
@@ -216,7 +253,7 @@ let toastTimer;
 function toast(msg) {
   const el = $('#toast');
   // In een open dialoog zetten, anders ligt de melding erachter.
-  (sheet.open ? sheet : now.open ? now : document.body).append(el);
+  (sheet.open ? sheet : document.body).append(el);
   el.textContent = msg; el.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.hidden = true; }, 3200);
@@ -226,7 +263,7 @@ function toast(msg) {
 const actions = {
   play: d => {
     const l = lists[d.l], t = l[d.i];
-    if (P.current()?.id === t.id && !audio.ended) P.toggle(); else P.playList(l, +d.i);
+    if (P.current()?.id === t.id && !media.ended) P.toggle(); else P.playList(l, +d.i);
   },
   like: d => like(d.l === undefined ? P.current() : lists[d.l][d.i]),
   menu: d => openMenu(d.l === undefined ? P.current() : lists[d.l][d.i], d.list),
@@ -241,6 +278,8 @@ const actions = {
     lib.deleteList(d.id);
     location.hash = '#/bibliotheek';
   },
+  ytoff: async () => { await yt.setKey(''); route(); toast('Sleutel verwijderd'); },
+  full: () => { if (yt.enabled()) return openMenu(P.current()); now.close(); location.hash = '#/youtube'; },
   close: (_, el) => el.closest('dialog').close(),
   qnext: () => { P.enqueue(sheetTrack, true); sheet.close(); toast('Speelt hierna'); },
   qend: () => { P.enqueue(sheetTrack, false); sheet.close(); toast('Staat in de wachtrij'); },
@@ -258,7 +297,13 @@ const actions = {
   shuffle: () => P.toggleShuffle(),
   repeat: () => P.cycleRepeat(),
   jump: d => P.load(+d.i),
-  open: () => { now.showModal(); drawQueue(); },
+  open: () => { 
+    // Niet modaal: de YouTube-video moet er zichtbaar boven kunnen liggen.
+    now.show();
+    document.body.classList.add('now-open');
+    all('nav, main, .bar', el => { el.inert = true; });
+    drawQueue();
+  },
 };
 function like(t) {
   if (!t) return;
@@ -271,7 +316,13 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (el) actions[el.dataset.act](el.dataset, el);
 });
+now.addEventListener('close', () => {
+  document.body.classList.remove('now-open');
+  all('nav, main, .bar', el => { el.inert = false; });
+  $('.bar-open').focus({ preventScroll: true });
+});
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && now.open && !sheet.open) now.close();
   if (e.code === 'Space' && !e.target.closest('input, button, a')) { e.preventDefault(); P.toggle(); }
 });
 
@@ -299,30 +350,35 @@ P.on('track', t => {
   all('[data-p=title]', e => { e.textContent = t.title; });
   all('[data-p=artist]', e => { e.textContent = t.artist; });
   all('[data-p=art]', e => { e.innerHTML = img(t.art); });
-  all('[data-p=preview]', e => { e.hidden = t.full; });
   all('.p-like', b => { b.dataset.like = t.id; b.setAttribute('aria-pressed', lib.isLiked(t.id)); });
   document.title = `${t.title} van ${t.artist}`;
   mark(); drawQueue(); drawTime();
 });
 P.on('state', () => {
-  document.body.classList.toggle('playing', !audio.paused && !audio.ended);
+  document.body.classList.toggle('playing', !media.paused && !media.ended);
   all('[data-act=toggle]', b => {
-    b.innerHTML = ico(audio.paused ? 'play' : 'pause');
-    b.setAttribute('aria-label', audio.paused ? 'Speel' : 'Pauzeer');
+    b.innerHTML = ico(media.paused ? 'play' : 'pause');
+    b.setAttribute('aria-label', media.paused ? 'Speel' : 'Pauzeer');
   });
 });
+P.on('source', s => {
+  document.body.classList.toggle('yt', s === 'yt');
+  all('[data-p=preview]', e => { e.hidden = s === 'yt' || P.current().full; });
+});
+P.on('notice', toast);
+P.on('tap', () => toast('Tik op de video om te starten'));
 P.on('fail', ({ track, more }) => toast(`${track.title} speelt niet af.${more ? ' We gaan door met het volgende.' : ''}`));
 
 let seeking = false;
 function drawTime() {
   if (seeking) return;
-  const d = Number.isFinite(audio.duration) ? audio.duration : P.current()?.dur || 0;
-  const pct = d ? Math.min(100, audio.currentTime / d * 100) : 0;
+  const d = Number.isFinite(media.duration) ? media.duration : P.current()?.dur || 0;
+  const pct = d ? Math.min(100, media.currentTime / d * 100) : 0;
   all('.seek', r => {
     r.value = pct; r.style.setProperty('--v', pct + '%');
-    r.setAttribute('aria-valuetext', `${time(audio.currentTime)} van ${time(d)}`);
+    r.setAttribute('aria-valuetext', `${time(media.currentTime)} van ${time(d)}`);
   });
-  all('[data-p=cur]', e => { e.textContent = time(audio.currentTime); });
+  all('[data-p=cur]', e => { e.textContent = time(media.currentTime); });
   all('[data-p=dur]', e => { e.textContent = time(d); });
 }
 P.on('time', drawTime);
@@ -330,7 +386,7 @@ all('.seek', r => {
   r.addEventListener('input', () => { seeking = true; r.style.setProperty('--v', r.value + '%'); });
   r.addEventListener('change', () => {
     seeking = false;
-    if (Number.isFinite(audio.duration)) audio.currentTime = r.value / 100 * audio.duration;
+    if (Number.isFinite(media.duration)) media.currentTime = r.value / 100 * media.duration;
   });
 });
 const vol = $('#volume');
@@ -340,4 +396,5 @@ vol.addEventListener('input', () => { P.setVolume(vol.value / 100); drawVol(); }
 
 window.addEventListener('hashchange', route);
 route();
+if (yt.enabled()) yt.prepare().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

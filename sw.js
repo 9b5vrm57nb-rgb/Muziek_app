@@ -1,7 +1,7 @@
 // Eerst het netwerk, zodat updates meteen verschijnen; de cache is er voor offline openen.
 // Alleen bestanden van de app zelf: muziek en hoezen lopen hier niet langs.
-const CACHE = 'groef-1';
-const SHELL = ['./', 'style.css', 'js/app.js', 'js/api.js', 'js/player.js', 'js/store.js', 'icons/icon.svg', 'manifest.webmanifest',
+const CACHE = 'groef-2';
+const SHELL = ['./', 'style.css', 'js/app.js', 'js/api.js', 'js/player.js', 'js/store.js', 'js/yt.js', 'icons/icon.svg', 'manifest.webmanifest',
   'fonts/gabarito-latin-wght-normal.woff2', 'fonts/gabarito-latin-ext-wght-normal.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(

@@ -119,7 +119,7 @@ input[type=range]::-moz-range-thumb { width: 15px; height: 15px; border: 0; bord
 /* grote speler */
 dialog { border: 0; padding: 0; color: var(--paper); }
 dialog::backdrop { background: rgb(23 6 32 / .7); }
-#now { width: 100%; max-width: none; height: 100dvh; max-height: none; background: var(--plum); overflow-x: hidden; }
+#now { position: fixed; inset: 0; z-index: 7; width: 100%; max-width: none; height: 100dvh; max-height: none; background: var(--plum); overflow-x: hidden; }
 .now-close { position: fixed; z-index: 2; top: calc(.6rem + env(safe-area-inset-top, 0px)); left: .6rem; color: var(--paper); background: var(--plum); }
 .now-in { width: min(100% - 2.4rem, 430px); margin: 0 auto; padding: calc(4.2rem + env(safe-area-inset-top, 0px)) 0 calc(2rem + var(--safe)); }
 .stage { position: relative; width: min(76%, 42dvh); aspect-ratio: 1; margin: 0 24% 1.75rem 0; }
@@ -145,6 +145,32 @@ dialog::backdrop { background: rgb(23 6 32 / .7); }
 .preview button { color: var(--lamp); text-decoration: underline; text-underline-offset: 3px; }
 #queue h2 { margin-bottom: .5rem; }
 
+/* YouTube-video: altijd zichtbaar en minstens 200 x 200, zoals YouTube vraagt */
+#yt { display: none; position: fixed; z-index: 8; right: .6rem; bottom: calc(var(--nav) + var(--bar) + var(--safe) + .8rem); width: 200px; height: 200px; background: #000; border-radius: 6px; overflow: hidden; box-shadow: 0 4px 20px var(--wax); }
+.yt #yt { display: block; }
+#yt iframe { display: block; width: 100%; height: 100%; border: 0; }
+body.now-open { overflow: hidden; }
+.yt main { padding-bottom: calc(var(--nav) + var(--bar) + var(--safe) + 250px); }
+.yt.now-open #yt { --w: min(100vw, max(356px, 80dvh), 760px); width: var(--w); height: max(200px, calc(var(--w) * .5625)); max-height: max(200px, 50dvh); inset: calc(3.8rem + env(safe-area-inset-top, 0px)) auto auto 50%; transform: translateX(-50%); border-radius: 0; box-shadow: none; }
+.yt #now[open] { display: flex; flex-direction: column; overflow: hidden; --w: min(100vw, max(356px, 80dvh), 760px); padding-top: calc(3.8rem + env(safe-area-inset-top, 0px) + min(max(200px, var(--w) * .5625), max(200px, 50dvh))); }
+.yt .now-in { width: 100%; flex: 1; min-height: 0; overflow-y: auto; padding: 1.25rem max(1.2rem, 50vw - 260px) calc(2rem + var(--safe)); }
+.yt .stage { display: none; }
+/* Meldingen mogen de video niet bedekken */
+.yt #toast { bottom: calc(var(--nav) + var(--bar) + var(--safe) + 226px); }
+.yt.now-open #toast { bottom: calc(1rem + var(--safe)); }
+
+.prose { max-width: 38rem; }
+.prose p, .prose ol { margin-bottom: 1.1rem; }
+.prose ol { padding-left: 1.4rem; }
+.prose li { margin-bottom: .6rem; padding-left: .3rem; }
+.prose a, .note a { color: var(--lamp); text-underline-offset: 3px; }
+.prose code { font: inherit; font-weight: 600; overflow-wrap: anywhere; }
+.prose .small { font-size: .92rem; }
+.prose .btn { margin-bottom: 1.25rem; }
+.prose .keyerror { color: var(--lip); font-weight: 600; }
+.keyerror:empty { display: none; }
+.btn:disabled { opacity: .6; }
+
 /* optiemenu */
 #sheet { width: 100%; max-width: 480px; max-height: 88dvh; margin: auto auto 0; padding: 1rem 1.1rem calc(1rem + var(--safe)); background: var(--sleeve); border-radius: 18px 18px 0 0; }
 #sheet header { display: flex; align-items: center; gap: .8rem; margin-bottom: .9rem; }
@@ -168,6 +194,7 @@ dialog::backdrop { background: rgb(23 6 32 / .7); }
   .bar { z-index: 6; height: 80px; padding: 0 1.25rem; gap: .25rem; bottom: 0; }
   body.has-track { --bar: 80px; }
   .bar .wide { display: grid; }
+  #yt { width: 356px; right: 1.25rem; }
   .volume { width: 130px; margin-left: 1rem; }
   #sheet { margin: auto; border-radius: 18px; }
 }
