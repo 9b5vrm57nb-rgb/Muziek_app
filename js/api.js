@@ -78,6 +78,9 @@ export async function freshUrl(t) {
   return https((await deezer('track/' + encodeURIComponent(t.id.slice(3)))).preview);
 }
 
+// Alleen bewaren wat de artiest voor iedereen laat downloaden.
+const maySave = t => !!(t.is_downloadable && !t.is_download_gated && t.access?.download !== false);
+
 function fromAudius(t) {
   return {
     id: 'au:' + t.id, full: true,
@@ -85,6 +88,7 @@ function fromAudius(t) {
     album: '', albumId: '',
     art: https(t.artwork?.['480x480'] || t.artwork?.['150x150']), dur: t.duration || 0,
     url: `${AUDIUS}/tracks/${encodeURIComponent(t.id)}/stream?${APP}`,
+    canSave: maySave(t),
     link: t.permalink ? https('https://audius.co' + t.permalink) : '',
   };
 }
@@ -116,6 +120,17 @@ export async function chart() {
 
 export async function trendingFull() {
   return audiusList(await getJSON(`${AUDIUS}/tracks/trending?${APP}`)).slice(0, 30);
+}
+
+export async function downloadInfo(id) {
+  return maySave((await getJSON(`${AUDIUS}/tracks/${encodeURIComponent(id.slice(3))}?${APP}`)).data);
+}
+
+export async function saveable() {
+  const all = await Promise.allSettled(['week', 'month', 'allTime'].map(p => getJSON(`${AUDIUS}/tracks/trending?time=${p}&${APP}`)));
+  if (all.every(r => r.status === 'rejected')) throw new Error('Audius niet bereikbaar');
+  const seen = new Set();
+  return all.flatMap(r => (r.value ? audiusList(r.value) : [])).filter(t => t.canSave && !seen.has(t.id) && seen.add(t.id));
 }
 
 export async function album(id) {

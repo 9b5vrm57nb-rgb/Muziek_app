@@ -105,6 +105,11 @@ input[type=range]::-moz-range-track { height: 5px; border-radius: 3px; backgroun
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 15px; height: 15px; margin-top: -5px; border-radius: 50%; background: var(--paper); }
 input[type=range]::-moz-range-thumb { width: 15px; height: 15px; border: 0; border-radius: 50%; background: var(--paper); }
 
+.saved { color: var(--lamp); display: inline-block; vertical-align: middle; margin-right: .4rem; }
+.saved .ico { width: 16px; height: 16px; }
+.pick { cursor: pointer; }
+.pick:focus-within { outline: 3px solid var(--lamp); outline-offset: 2px; }
+
 /* balk onderaan */
 .bar { display: none; position: fixed; z-index: 4; inset: auto 0 calc(var(--nav) + var(--safe)); height: 72px; background: var(--sleeve); align-items: center; padding: 0 .4rem 0 .7rem; }
 .has-track .bar { display: flex; }
@@ -205,3 +210,4 @@ body.now-open { overflow: hidden; }
   .stage .disc { animation: none; }
   .sleeve .disc { transition: none; }
 }
+#saveable { margin-top: 2.25rem; }

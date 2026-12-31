@@ -2,6 +2,7 @@ import * as api from './api.js';
 import store, * as lib from './store.js';
 import * as P from './player.js';
 import * as yt from './yt.js';
+import * as offline from './offline.js';
 const { player, media } = P;
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -27,7 +28,7 @@ function rows(tracks, { ranked, listId } = {}) {
         ${ranked ? `<span class="rank">${i + 1}</span>` : ''}
         <span class="thumb">${img(small(t.art))}</span>
         <span class="names"><b>${esc(t.title)}</b><span>${esc(t.artist)}</span></span>
-        <span class="len ${t.full ? 'full' : ''}">${t.full ? time(t.dur) : yt.enabled() ? 'Video' : '30 sec'}</span>
+        <span class="len ${t.full ? 'full' : ''}">${offline.has(t.id) ? `<span class="saved">${ico('down-to')}<span class="sr">Op dit toestel</span></span>` : ''}${t.full ? (t.dur ? time(t.dur) : '') : yt.enabled() ? 'Video' : '30 sec'}</span>
       </button>
       ${likeBtn(t, l, i)}
       <button class="icon" data-act="menu" data-l="${l}" data-i="${i}" ${listId ? `data-list="${esc(listId)}"` : ''} aria-label="Meer opties voor ${esc(t.title)}">${ico('more')}</button>
@@ -56,7 +57,7 @@ const albums = list => `<div class="shelf">${list.map(a => `
 const playAll = tracks => (tracks.length ? `<button class="btn" data-act="play" data-l="${register(tracks)}" data-i="0">${ico('play')}Speel alles</button>` : '');
 const section = (title, body, note = '') => `<section><h2>${title}</h2>${note ? `<p class="note">${note}</p>` : ''}${body}</section>`;
 const empty = (title, text, action = '') => `<div class="empty"><h2>${title}</h2><p>${text}</p>${action}</div>`;
-const failed = what => `<div class="fail"><p>${what} laden lukt niet. Controleer je verbinding.</p><button class="btn quiet" data-act="retry">Probeer opnieuw</button></div>`;
+const failed = what => (!navigator.onLine ? `<div class="fail"><p>Je bent offline. Muziek op dit toestel speelt gewoon.</p><a class="btn" href="#/offline">Speel offline muziek</a></div>` : `<div class="fail"><p>${what} laden lukt niet. Controleer je verbinding.</p><button class="btn quiet" data-act="retry">Probeer opnieuw</button></div>`);
 const catalogNote = () => (yt.enabled() ? 'Hele nummers via YouTube.' : 'Fragmenten van 30 seconden. <a href="#/youtube">Zet hele nummers aan</a>');
 const loading = '<div class="loading" role="status">Laden</div>';
 
@@ -66,6 +67,11 @@ async function home(token) {
     ${store.recent.length ? section('Laatst gespeeld', singles(store.recent.slice(0, 10))) : ''}
     <div id="full">${section('Hele nummers', loading)}</div>
     <div id="chart">${section('Top 50', loading)}</div>`;
+  if (!navigator.onLine) {
+    $('#full').innerHTML = failed('Muziek');
+    $('#chart').innerHTML = '';
+    return;
+  }
   const fill = async (id, load, html, what) => {
     let out;
     try { out = html(await load()); } catch { out = failed(what); }
@@ -131,6 +137,7 @@ function library() {
     <form class="newlist"><input name="name" maxlength="60" required placeholder="Naam van je afspeellijst" aria-label="Naam van je afspeellijst"><button class="btn">Maak lijst</button></form>
     <ul class="lists">
       <li><a href="#/bewaard"><span class="thumb liked">${ico('heart')}</span><span class="names"><b>Bewaarde nummers</b><span>${count(store.likes)}</span></span></a></li>
+      <li><a href="#/offline"><span class="thumb">${ico('down-to')}</span><span class="names"><b>Op dit toestel</b><span>${count(store.offline)}, speelt offline</span></span></a></li>
       ${store.lists.map(l => `<li><a href="#/lijst/${esc(l.id)}"><span class="thumb">${img(small(l.tracks[0]?.art || ''))}</span><span class="names"><b>${esc(l.name)}</b><span>${count(l.tracks)}</span></span></a></li>`).join('')}
       <li><a href="#/youtube"><span class="thumb">${ico('play')}</span><span class="names"><b>Hele nummers via YouTube</b><span>${yt.enabled() ? 'Staat aan' : 'Staat uit'}</span></span></a></li>
     </ul>`;
@@ -169,12 +176,41 @@ async function artistView(token, id) {
     ${section('Nummers', rows(a.tracks), catalogNote())}${a.albums.length ? section('Albums en singles', albums(a.albums)) : ''}`;
 }
 
+const mb = n => (n > 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' GB' : Math.max(1, Math.round(n / 1e6)) + ' MB');
+async function offlineView(token) {
+  const own = store.offline;
+  main.innerHTML = `<h1>Op dit toestel</h1>
+    <div class="actions">${playAll(own)}<label class="btn ${own.length ? 'quiet' : ''} pick">${ico('plus')}Voeg muziekbestanden toe<input class="sr" type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus"></label></div>
+    <p class="note" id="progress" role="status">${own.length ? `${count(own)}, ${mb(own.reduce((s, t) => s + (t.size || 0), 0))}. Speelt zonder internet en met je scherm uit.` : ''}</p>
+    ${own.length ? rows(own) : empty('Nog geen offline muziek', 'Voeg mp3’s of andere muziekbestanden van je telefoon of computer toe, of bewaar hieronder een nummer.')}
+    <div id="saveable">${navigator.onLine ? section('Gratis te bewaren', loading) : ''}</div>`;
+  $('.pick input').addEventListener('change', async e => {
+    const files = [...e.target.files];
+    if (!files.length) return;
+    e.target.disabled = true;
+    try {
+      const r = await offline.importFiles(files, (i, n) => { const p = $('#progress'); if (p) p.textContent = `Bestand ${i} van ${n} toevoegen`; });
+      toast(r.errors.length ? `${count({ length: r.added })} toegevoegd. Dit lukte niet: ${r.errors.slice(0, 2).join(', ')}` : r.added ? `${count({ length: r.added })} toegevoegd` : 'Deze nummers stonden er al');
+    } catch (x) { toast(saveError(x)); }
+    if (location.hash === '#/offline') route();
+  });
+  if (!navigator.onLine) return;
+  let html;
+  try {
+    const t = (await api.saveable()).filter(x => !offline.has(x.id));
+    html = t.length ? section('Gratis te bewaren', rows(t), 'De artiest laat deze nummers downloaden. Tik op de drie puntjes en kies Bewaar offline.') : '';
+  } catch { html = failed('Gratis nummers'); }
+  if (token === renderToken) $('#saveable').innerHTML = html;
+}
+const saveError = e => (e?.name === 'QuotaExceededError' ? 'Er is geen opslagruimte meer. Verwijder eerst een nummer.'
+  : e?.code === 'forbidden' ? 'De artiest laat dit nummer niet downloaden.' : 'Bewaren lukt niet. Controleer je verbinding.');
+
 function youtubeView() {
   const step = (href, label) => `<a href="${href}" target="_blank" rel="noopener">${label}</a>`;
   const legal = `<p class="note small">De video komt van YouTube. Daarbij gelden de ${step('https://www.youtube.com/t/terms', 'voorwaarden van YouTube')} en het ${step('https://policies.google.com/privacy', 'privacybeleid van Google')}.</p>`;
   if (yt.enabled()) {
     main.innerHTML = `<h1>Hele nummers via YouTube</h1><div class="prose"><p>Staat aan. Tik op een nummer en de video speelt helemaal af. Vindt YouTube niets, dan hoor je het fragment.</p>
-      <p>Laat de app open tijdens het luisteren: YouTube stopt als je scherm vergrendelt.</p>
+      <p>Laat de app open tijdens het luisteren: YouTube stopt als je scherm vergrendelt. <a href="#/offline">Muziek op dit toestel</a> speelt wel door.</p>
       <button class="btn quiet" data-act="ytoff">Verwijder sleutel</button>${legal}</div>`;
     return;
   }
@@ -203,14 +239,14 @@ function youtubeView() {
   });
 }
 
-const routes = { '': home, zoek: search, bibliotheek: library, bewaard: likes, lijst: playlist, album: albumView, artiest: artistView, youtube: youtubeView };
+const routes = { '': home, zoek: search, bibliotheek: library, bewaard: likes, lijst: playlist, album: albumView, artiest: artistView, youtube: youtubeView, offline: offlineView };
 async function route() {
   const token = ++renderToken;
   clearTimeout(searchTimer);
   const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
   const [name, id] = path.split('/');
   lists = [];
-  const tab = { '': '', zoek: 'zoek', bibliotheek: 'bibliotheek', bewaard: 'bibliotheek', lijst: 'bibliotheek', youtube: 'bibliotheek' }[name];
+  const tab = { '': '', zoek: 'zoek', bibliotheek: 'bibliotheek', bewaard: 'bibliotheek', lijst: 'bibliotheek', youtube: 'bibliotheek', offline: 'bibliotheek' }[name];
   document.querySelectorAll('nav a').forEach(a => {
     if (tab !== undefined && a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
@@ -230,6 +266,7 @@ function openMenu(t, listId) {
       <button class="icon" data-act="close" aria-label="Sluit">${ico('close')}</button></header>
     ${t.full ? '' : `<div class="elsewhere"><p>Hele nummer beluisteren op</p><div>${ext('https://www.youtube.com/results?search_query=' + q, 'YouTube')}${ext('https://open.spotify.com/search/' + q, 'Spotify')}${t.link ? ext(t.link, 'Apple Music') : ''}</div></div>`}
     <div class="menu">
+      ${offline.has(t.id) ? item('unsave', 'close', 'Verwijder van dit toestel') : t.canSave ? item('save', 'down-to', 'Bewaar offline') : ''}
       ${item('qnext', 'next', 'Speel hierna')}${item('qend', 'queue', 'Zet in wachtrij')}
       ${t.artistId ? item('go', 'user', 'Naar artiest', `data-href="#/artiest/${esc(t.artistId)}"`) : ''}
       ${t.albumId ? item('go', 'disc', 'Naar album', `data-href="#/album/${esc(t.albumId)}"`) : ''}
@@ -278,6 +315,20 @@ const actions = {
     lib.deleteList(d.id);
     location.hash = '#/bibliotheek';
   },
+  save: async () => {
+    const t = sheetTrack;
+    sheet.close();
+    toast(`${t.title} wordt bewaard`);
+    try { await offline.download(t); toast(`${t.title} speelt nu offline`); } catch (x) { return toast(saveError(x)); }
+    if (/^#\/(offline|bibliotheek)$/.test(location.hash)) route();
+  },
+  unsave: async () => {
+    const t = sheetTrack, own = t.id.startsWith('me:');
+    if (own && !confirm(`“${t.title}” verwijderen uit Groef? Je oorspronkelijke bestand blijft bestaan.`)) return;
+    sheet.close();
+    try { await offline.remove(t.id); toast('Verwijderd van dit toestel'); } catch { toast('Verwijderen lukt niet.'); }
+    route();
+  },
   ytoff: async () => { await yt.setKey(''); route(); toast('Sleutel verwijderd'); },
   full: () => { if (yt.enabled()) return openMenu(P.current()); now.close(); location.hash = '#/youtube'; },
   close: (_, el) => el.closest('dialog').close(),
@@ -321,6 +372,10 @@ now.addEventListener('close', () => {
   all('nav, main, .bar', el => { el.inert = false; });
   $('.bar-open').focus({ preventScroll: true });
 });
+// Hoezen die niet laden (bijvoorbeeld offline) worden een muzieknoot.
+document.addEventListener('error', e => {
+  if (e.target.tagName === 'IMG') e.target.outerHTML = ico('note');
+}, true);
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && now.open && !sheet.open) now.close();
   if (e.code === 'Space' && !e.target.closest('input, button, a')) { e.preventDefault(); P.toggle(); }

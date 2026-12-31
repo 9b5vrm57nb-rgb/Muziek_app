@@ -13,6 +13,10 @@ Hele nummers uit de commerciële catalogus vragen licenties van platenlabels. Di
 
 De sleutel vul je in de app in (Bibliotheek, Hele nummers via YouTube). Zet hem nooit in deze openbare code.
 
+## Offline
+
+Onder Bibliotheek, Op dit toestel, voeg je eigen muziekbestanden toe of bewaar je Audius-nummers die de artiest laat downloaden. Die spelen zonder internet en met het scherm uit. Fragmenten en YouTube kunnen dat niet.
+
 ## Starten
 
 Geen installatie of build nodig:

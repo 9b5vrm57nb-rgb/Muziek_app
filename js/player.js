@@ -1,9 +1,12 @@
 import { needsRefresh, freshUrl } from './api.js';
 import * as yt from './yt.js';
+import * as offline from './offline.js';
 import store, { save, addRecent } from './store.js';
 
 const audio = new Audio();
 audio.preload = 'auto';
+// iPhone: speel door met vergrendeld scherm en in stille modus.
+if (navigator.audioSession) { try { navigator.audioSession.type = 'playback'; } catch { /* niet ondersteund */ } }
 audio.volume = store.volume;
 
 export const player = { queue: [], index: -1, shuffle: false, repeat: 'off' };
@@ -56,6 +59,7 @@ export function load(i) {
   audio.pause();
   if (!t.full && yt.enabled()) loadVideo(t, token);
   else loadAudio(t, token);
+  prepareNext();
   addRecent(t);
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({
@@ -76,7 +80,12 @@ function setSource(s) {
 
 function loadAudio(t, token) {
   setSource('audio');
-  if (needsRefresh(t)) {
+  if (offline.has(t.id)) {
+    const go = u => { if (token === loadToken) { audio.src = u; play(); } };
+    // Staat het klaar, dan meteen starten: wachten kan op een vergrendeld scherm misgaan.
+    if (offline.readyUrl(t.id)) go(offline.readyUrl(t.id));
+    else offline.url(t.id).then(go, () => go(t.url || 'data:audio/mpeg,'));
+  } else if (needsRefresh(t)) {
     freshUrl(t).then(u => { t.url = u; }, () => {}).then(() => {
       if (token === loadToken) { audio.src = t.url; play(); }
     });
@@ -84,6 +93,12 @@ function loadAudio(t, token) {
     audio.src = t.url;
     play();
   }
+}
+
+function prepareNext() {
+  const n = player.queue[player.index + 1] || (player.repeat === 'all' ? player.queue[0] : null);
+  offline.keepOnly([current()?.id, n?.id]);
+  if (n && offline.has(n.id)) offline.url(n.id).catch(() => {});
 }
 
 async function loadVideo(t, token) {
@@ -163,11 +178,13 @@ export function toggleShuffle() {
       player.index = Math.max(0, original.indexOf(t));
     }
   }
+  prepareNext();
   emit('queue');
 }
 
 export function cycleRepeat() {
   player.repeat = { off: 'all', all: 'one', one: 'off' }[player.repeat];
+  prepareNext();
   emit('queue');
 }
 
@@ -176,6 +193,7 @@ export function enqueue(t, asNext) {
   if (!current()) return playList([t]);
   player.queue.splice(asNext ? player.index + 1 : player.queue.length, 0, t);
   original.splice(asNext ? original.indexOf(current()) + 1 : original.length, 0, t);
+  prepareNext();
   emit('queue');
 }
 
